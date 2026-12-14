@@ -1,0 +1,14 @@
+# Applies to apps/catalog-web/Dockerfile (build context = repository root).
+**
+!apps/catalog-web/**
+!infrastructure/nginx/nginx.conf
+apps/catalog-web/node_modules
+apps/catalog-web/dist
+apps/catalog-web/cypress/
+apps/catalog-web/cypress.env.json
+apps/catalog-web/.env
+apps/catalog-web/.env.*
+!apps/catalog-web/.env.example
+apps/catalog-web/*.log
+apps/catalog-web/Dockerfile
+apps/catalog-web/Dockerfile.dockerignore

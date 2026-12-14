@@ -1,0 +1,15 @@
+# Applies to apps/catalog-worker/Dockerfile (build context = repository root).
+# Only the shared .NET layers and the worker are sent; the API (presentation) project is not part of this image.
+**
+!.editorconfig
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!apps/catalog-api/src/Asisya.Domain/**
+!apps/catalog-api/src/Asisya.Application/**
+!apps/catalog-api/src/Asisya.Infrastructure/**
+!apps/catalog-worker/src/**
+**/bin/
+**/obj/
+**/*.user
+**/appsettings.*.local.json

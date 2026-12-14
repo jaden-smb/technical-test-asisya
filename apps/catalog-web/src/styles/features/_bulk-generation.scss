@@ -1,0 +1,33 @@
+@use '../abstracts/breakpoints' as b;
+@use '../abstracts/variables' as v;
+
+.narrow-card {
+  max-width: 640px;
+}
+
+.failure-reason {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+@media (width < b.$wide-table) {
+  .data-table.jobs-table tbody tr {
+    grid-template-columns: minmax(0, 1fr) 8.5rem;
+    column-gap: v.$space-2;
+  }
+
+  .jobs-table .numeric {
+    text-align: left;
+  }
+
+  .jobs-table .cell-actions {
+    grid-column: 2;
+  }
+}
+
+@media (pointer: coarse) {
+  .jobs-table .cell-actions a {
+    display: inline-block;
+    padding-block: v.$space-2;
+  }
+}

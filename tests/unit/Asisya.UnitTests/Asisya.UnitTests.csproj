@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <IsPackable>false</IsPackable>
+    <OutputType>Exe</OutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NSubstitute" />
+    <PackageReference Include="xunit.v3" />
+  </ItemGroup>
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\apps\catalog-api\src\Asisya.Application\Asisya.Application.csproj" />
+    <ProjectReference Include="..\..\..\apps\catalog-api\src\Asisya.Infrastructure\Asisya.Infrastructure.csproj" />
+    <ProjectReference Include="..\..\..\apps\catalog-worker\src\Asisya.Worker\Asisya.Worker.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <Using Include="Xunit" />
+  </ItemGroup>
+</Project>

@@ -1,0 +1,51 @@
+@use '../abstracts/variables' as v;
+
+.category-image {
+  border-radius: v.$radius;
+  object-fit: cover;
+  background: var(--color-muted-bg);
+  flex-shrink: 0;
+}
+
+.category-image.small {
+  width: 48px;
+  height: 48px;
+}
+
+.category-image.large {
+  width: 96px;
+  height: 96px;
+}
+
+.category-image.placeholder {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  color: var(--color-muted);
+  font-size: 1.25rem;
+}
+
+.category-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.category-list li + li {
+  border-top: 1px solid var(--color-border);
+}
+
+.category-list li {
+  padding: v.$space-3 0;
+  overflow-wrap: anywhere;
+  display: flex;
+  gap: v.$space-3;
+  align-items: center;
+}
+
+.category-list p {
+  margin: 0;
+}

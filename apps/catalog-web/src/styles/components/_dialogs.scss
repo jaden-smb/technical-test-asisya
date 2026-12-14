@@ -1,0 +1,23 @@
+@use '../abstracts/variables' as v;
+
+.dialog {
+  border: none;
+  border-radius: v.$radius;
+  padding: v.$space-6;
+  max-width: 440px;
+  width: calc(100% - 2rem);
+  color: var(--color-text);
+  overflow-wrap: anywhere;
+  box-shadow: v.$dialog-shadow;
+}
+
+.dialog::backdrop {
+  background: rgb(23 32 30 / 50%);
+}
+
+.dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: v.$space-2;
+  margin-top: v.$space-4;
+}

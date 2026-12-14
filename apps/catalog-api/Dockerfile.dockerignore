@@ -1,0 +1,11 @@
+# Applies to apps/catalog-api/Dockerfile (build context = repository root).
+**
+!.editorconfig
+!global.json
+!Directory.Build.props
+!Directory.Packages.props
+!apps/catalog-api/src/**
+**/bin/
+**/obj/
+**/*.user
+**/appsettings.*.local.json

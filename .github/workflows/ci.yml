@@ -1,0 +1,235 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOTNET_NOLOGO: "true"
+  DOTNET_CLI_TELEMETRY_OPTOUT: "true"
+
+jobs:
+  catalog-api:
+    name: Catalog API and worker (.NET)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    defaults:
+      run:
+        working-directory: apps/catalog-api
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6
+        with:
+          global-json-file: global.json
+
+      - name: Cache NuGet packages
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('**/*.csproj', '**/.config/dotnet-tools.json', 'Directory.*.props', 'global.json') }}
+          restore-keys: nuget-${{ runner.os }}-${{ runner.arch }}-
+
+      - name: Restore
+        run: |
+          dotnet tool restore
+          dotnet restore
+
+      - name: Verify formatting
+        run: dotnet format --verify-no-changes --no-restore
+
+      - name: Build API, worker and tests (warnings are errors)
+        id: backend-build
+        run: dotnet build --no-restore -c Release
+
+      - name: Verify migrations match the model
+        run: dotnet ef migrations has-pending-model-changes -p src/Asisya.Infrastructure -s src/Asisya.Infrastructure --no-build --configuration Release
+
+      - name: Unit tests
+        if: ${{ !cancelled() && steps.backend-build.outcome == 'success' }}
+        run: >-
+          dotnet test --project ../../tests/unit/Asisya.UnitTests --no-build -c Release
+          --report-xunit-trx --results-directory "$RUNNER_TEMP/backend-results/unit"
+
+      - name: Integration tests (PostgreSQL, RabbitMQ and Redis via Testcontainers)
+        if: ${{ !cancelled() && steps.backend-build.outcome == 'success' }}
+        timeout-minutes: 10
+        run: >-
+          dotnet test --project ../../tests/integration/Asisya.IntegrationTests --no-build -c Release
+          --report-xunit-trx --results-directory "$RUNNER_TEMP/backend-results/integration"
+
+      - name: Upload backend test reports
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: backend-test-results
+          path: ${{ runner.temp }}/backend-results/**/*.trx
+          if-no-files-found: ignore
+          retention-days: 7
+
+  catalog-web:
+    name: Catalog Web (React)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/catalog-web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: apps/catalog-web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/catalog-web/package-lock.json
+
+      - name: Install dependencies (lockfile)
+        env:
+          CYPRESS_INSTALL_BINARY: "0"
+        run: npm ci
+
+      - name: Type check
+        run: npm run typecheck
+
+      - name: Lint
+        run: npm run lint
+
+      - name: Production build (TypeScript and Sass via Vite)
+        run: npm run build
+
+      - name: Upload frontend build
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: frontend-build
+          path: apps/catalog-web/dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  docker:
+    name: Docker images, smoke and browser E2E
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    needs: [catalog-api, catalog-web]
+    env:
+      DOCKER_BUILD_RECORD_UPLOAD: "false"
+      CATALOG_E2E_USE_BUILT_IMAGES: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Validate Compose configuration
+        env:
+          POSTGRES_PASSWORD: ci-placeholder
+          JWT_SIGNING_KEY: ci-placeholder
+          SEED_USER_PASSWORD: ci-placeholder
+          RABBITMQ_PASSWORD: ci-placeholder
+          REDIS_PASSWORD: ciPlaceholder
+        run: |
+          docker compose --env-file /dev/null config --quiet
+          docker compose --env-file /dev/null -f docker-compose.yml -f docker-compose.dev.yml config --quiet
+
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4
+
+      - name: Build API image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/catalog-api/Dockerfile
+          tags: asisya-api:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+      - name: Build worker image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/catalog-worker/Dockerfile
+          tags: asisya-worker:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=worker
+          cache-to: type=gha,mode=max,scope=worker
+
+      - name: Build web image
+        id: web-image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
+        with:
+          context: .
+          file: apps/catalog-web/Dockerfile
+          tags: asisya-web:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=web
+          cache-to: type=gha,mode=max,scope=web
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: apps/catalog-web/.nvmrc
+          cache: npm
+          cache-dependency-path: apps/catalog-web/package-lock.json
+
+      - name: Cache Cypress binary
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/Cypress
+          key: cypress-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/catalog-web/package-lock.json') }}
+
+      - name: Prepare Cypress
+        id: cypress-setup
+        working-directory: apps/catalog-web
+        run: |
+          CYPRESS_INSTALL_BINARY=0 npm ci
+          npx cypress install
+          npx cypress verify
+          npm run e2e:typecheck
+
+      - name: Smoke test conditional editing and asynchronous generation through Nginx
+        if: ${{ !cancelled() && steps.web-image.outcome == 'success' }}
+        timeout-minutes: 8
+        env:
+          CATALOG_TEST_DIAGNOSTICS: ${{ runner.temp }}/catalog-stack
+        run: bash scripts/catalog-e2e.sh smoke
+
+      - name: Run Cypress headlessly through Nginx on a fresh stack
+        if: ${{ !cancelled() && steps.cypress-setup.outcome == 'success' }}
+        timeout-minutes: 10
+        env:
+          CATALOG_TEST_DIAGNOSTICS: ${{ runner.temp }}/catalog-stack
+        run: bash scripts/catalog-e2e.sh run --headless --browser chrome
+
+      - name: Upload Cypress reports and failure screenshots
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: cypress-results
+          path: |
+            ${{ runner.temp }}/catalog-stack/cypress/*.xml
+            apps/catalog-web/cypress/screenshots/**/*.png
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Upload sanitized stack logs and service status
+        if: ${{ !cancelled() && failure() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: compose-failure-diagnostics
+          path: ${{ runner.temp }}/catalog-stack/*/*.log
+          if-no-files-found: ignore
+          retention-days: 7

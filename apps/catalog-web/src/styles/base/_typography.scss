@@ -1,0 +1,41 @@
+@use '../abstracts/variables' as v;
+
+h1,
+h2 {
+  margin: 0 0 v.$space-4;
+  line-height: 1.25;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+
+h1 {
+  font-size: 1.5rem;
+  letter-spacing: -0.01em;
+}
+
+h2 {
+  font-size: 1.05rem;
+}
+
+:is(h1, h2)[tabindex='-1']:focus {
+  outline: none;
+}
+
+code {
+  font-family: v.$font-code;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: var(--color-primary);
+  text-underline-offset: 0.15em;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.small-text {
+  font-size: v.$text-small;
+}

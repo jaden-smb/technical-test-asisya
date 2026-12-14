@@ -1,0 +1,39 @@
+@use '../abstracts/variables' as v;
+
+.pagination {
+  display: flex;
+  font-size: v.$text-compact;
+  font-variant-numeric: tabular-nums;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: v.$space-3;
+  padding-top: v.$space-4;
+}
+
+.pagination p {
+  margin: 0;
+}
+
+.pagination-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: v.$space-2;
+}
+
+.pagination-controls select {
+  width: auto;
+  min-height: 2rem;
+  padding-block: v.$space-1;
+}
+
+.inline-label {
+  font-weight: 400;
+}
+
+@media (pointer: coarse) {
+  .pagination-controls select {
+    min-height: v.$touch-target;
+  }
+}

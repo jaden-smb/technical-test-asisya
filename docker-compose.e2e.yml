@@ -1,0 +1,29 @@
+services:
+  api:
+    ports: !reset []
+    environment:
+      ReverseProxy__Address: "${E2E_NETWORK_PREFIX:-172.30.89}.2"
+      RateLimiting__LoginPermitsPerMinute: "120"
+  web:
+    networks:
+      frontend:
+        ipv4_address: "${E2E_NETWORK_PREFIX:-172.30.89}.2"
+    volumes:
+      - type: bind
+        source: ${E2E_STACK_MARKER_FILE:?Start the E2E stack through scripts/catalog-e2e.sh}
+        target: /usr/share/nginx/html/__catalog_e2e_stack
+        read_only: true
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/__catalog_e2e_stack"]
+      interval: 2s
+      timeout: 2s
+      retries: 10
+  rabbitmq:
+    ports: !reset []
+
+networks:
+  frontend:
+    ipam:
+      config: !override
+        - subnet: ${E2E_NETWORK_PREFIX:-172.30.89}.0/24
+          ip_range: ${E2E_NETWORK_PREFIX:-172.30.89}.128/25

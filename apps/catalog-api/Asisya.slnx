@@ -1,0 +1,15 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Asisya.Api/Asisya.Api.csproj" />
+    <Project Path="src/Asisya.Application/Asisya.Application.csproj" />
+    <Project Path="src/Asisya.Domain/Asisya.Domain.csproj" />
+    <Project Path="src/Asisya.Infrastructure/Asisya.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/worker/">
+    <Project Path="../catalog-worker/src/Asisya.Worker/Asisya.Worker.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="../../tests/integration/Asisya.IntegrationTests/Asisya.IntegrationTests.csproj" />
+    <Project Path="../../tests/unit/Asisya.UnitTests/Asisya.UnitTests.csproj" />
+  </Folder>
+</Solution>

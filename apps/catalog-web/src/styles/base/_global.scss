@@ -1,0 +1,79 @@
+@use '../abstracts/variables' as v;
+
+:root {
+  color-scheme: light;
+
+  --color-bg: #eff1ef;
+  --color-surface: #ffffff;
+  --color-sunken: #f7f8f7;
+  --color-border: #d6dbd8;
+  --color-control-border: #74807b;
+  --color-text: #17201e;
+  --color-muted: #55605d;
+  --color-muted-bg: #e6eae8;
+
+  --color-primary: #1f4e79;
+  --color-primary-hover: #163a5a;
+  --color-primary-soft: #e6eef6;
+  --color-focus: #1d4ed8;
+  --color-on-action: #ffffff;
+
+  --color-success: #23614a;
+  --color-success-bg: #e5f0ea;
+  --color-success-border: #a9cdbb;
+  --color-warning: #8a4b00;
+  --color-warning-bg: #fff1d6;
+  --color-danger: #b42318;
+  --color-danger-bg: #fdecea;
+  --color-danger-border: #f0b4ae;
+  --color-gauge-track: #e0e5e2;
+  --color-gauge-ok: #5d8676;
+  --color-gauge-low: #d98207;
+  font-family: v.$font-body;
+  font-size: v.$font-size-base;
+  line-height: v.$line-height-base;
+  color: var(--color-text);
+  background: var(--color-bg);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+:focus-visible {
+  outline: v.$focus-width solid var(--color-focus);
+  outline-offset: v.$focus-offset;
+}
+
+.visually-hidden {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip-link {
+  position: absolute;
+  left: v.$space-4;
+  top: -3rem;
+  background: var(--color-surface);
+  padding: v.$space-2 v.$space-4;
+  border-radius: v.$radius;
+  z-index: 10;
+}
+
+.skip-link:focus {
+  top: v.$space-2;
+}
