@@ -37,7 +37,7 @@ For background jobs, the API stores the job and its outbox entry in the same tra
 - [`apps/catalog-web/`](apps/catalog-web/) — React SPA and Cypress specs.
 - [`tests/`](tests/) — backend unit and integration tests.
 - [`infrastructure/`](infrastructure/) — service configuration for Nginx, RabbitMQ, and Redis.
-- [`scripts/`](scripts/) — local setup and disposable-stack test runners.
+- [`scripts/`](scripts/) — local setup
 
 ## 5. Prerequisites
 
@@ -135,5 +135,3 @@ The [GitHub Actions workflow](.github/workflows/ci.yml) is configured for pushes
 ## 12. Horizontal scalability strategy
 
 **Implemented:** Compose runs on one host. Workers can run as competing consumers (`docker compose up -d --scale worker=2`), and Redis shares quotas across API replicas. PostgreSQL allows one bulk writer at a time, so more workers improve availability, not insertion throughput.
-
-**Proposed, not deployed:** Run stateless API replicas behind a TLS load balancer and scale workers on queue depth and outbox age. Serve the SPA from a CDN. Use managed PostgreSQL with bounded connection pools and failover, a highly available RabbitMQ cluster with quorum queues, and private managed Redis shared by replicas. Run migrations once per release and monitor latency, database saturation, and job backlog before increasing concurrency.
