@@ -10,7 +10,7 @@ services:
         ipv4_address: "${E2E_NETWORK_PREFIX:-172.30.89}.2"
     volumes:
       - type: bind
-        source: ${E2E_STACK_MARKER_FILE:?Start the E2E stack through scripts/catalog-e2e.sh}
+        source: ${E2E_STACK_MARKER_FILE:?Set E2E_STACK_MARKER_FILE to the disposable stack marker}
         target: /usr/share/nginx/html/__catalog_e2e_stack
         read_only: true
     healthcheck:

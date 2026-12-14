@@ -12,8 +12,8 @@
     "preview": "vite preview",
     "typecheck": "tsc -b --noEmit",
     "lint": "eslint . --max-warnings 0",
-    "e2e:open": "bash ../../scripts/catalog-e2e.sh open",
-    "e2e:run": "bash ../../scripts/catalog-e2e.sh run",
+    "e2e:open": "cypress open --e2e",
+    "e2e:run": "cypress run --e2e",
     "e2e:typecheck": "tsc -p cypress/tsconfig.json"
   },
   "dependencies": {

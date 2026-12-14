@@ -19,7 +19,7 @@ export default defineConfig({
       const origin = config.baseUrl;
       const { CATALOG_E2E_STACK_MARKER: marker, CATALOG_E2E_USERNAME: username, CATALOG_E2E_PASSWORD: password } = process.env;
       if (!origin || !/^http:\/\/(127\.0\.0\.1|localhost):[1-9]\d{0,4}$/.test(origin) || !marker || !username || !password) {
-        throw new Error('Start Cypress through npm run e2e:run or npm run e2e:open against the disposable stack.');
+        throw new Error('Start a disposable Compose stack and set the Cypress URL, stack marker, and credentials before running Cypress.');
       }
       const response = await fetch(`${origin}/__catalog_e2e_stack`, {
         redirect: 'error', signal: AbortSignal.timeout(5_000),

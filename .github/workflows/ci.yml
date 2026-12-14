@@ -126,7 +126,6 @@ jobs:
     needs: [catalog-api, catalog-web]
     env:
       DOCKER_BUILD_RECORD_UPLOAD: "false"
-      CATALOG_E2E_USE_BUILT_IMAGES: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -168,7 +167,6 @@ jobs:
           cache-to: type=gha,mode=max,scope=worker
 
       - name: Build web image
-        id: web-image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7
         with:
           context: .
@@ -192,7 +190,6 @@ jobs:
           key: cypress-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('apps/catalog-web/package-lock.json') }}
 
       - name: Prepare Cypress
-        id: cypress-setup
         working-directory: apps/catalog-web
         run: |
           CYPRESS_INSTALL_BINARY=0 npm ci
@@ -200,19 +197,53 @@ jobs:
           npx cypress verify
           npm run e2e:typecheck
 
-      - name: Smoke test conditional editing and asynchronous generation through Nginx
-        if: ${{ !cancelled() && steps.web-image.outcome == 'success' }}
-        timeout-minutes: 8
-        env:
-          CATALOG_TEST_DIAGNOSTICS: ${{ runner.temp }}/catalog-stack
-        run: bash scripts/catalog-e2e.sh smoke
-
-      - name: Run Cypress headlessly through Nginx on a fresh stack
-        if: ${{ !cancelled() && steps.cypress-setup.outcome == 'success' }}
+      - name: Smoke test and run Cypress through Nginx on a fresh stack
         timeout-minutes: 10
-        env:
-          CATALOG_TEST_DIAGNOSTICS: ${{ runner.temp }}/catalog-stack
-        run: bash scripts/catalog-e2e.sh run --headless --browser chrome
+        shell: bash
+        run: |
+          set -euo pipefail
+          stack=$(mktemp -d)
+          export FRONTEND_PORT=18088 CYPRESS_BASE_URL=http://127.0.0.1:18088
+          export E2E_STACK_MARKER_FILE="$stack/marker"
+          export CATALOG_E2E_STACK_MARKER="$(openssl rand -hex 16)"
+          export SEED_USER_USERNAME=catalog-e2e CATALOG_E2E_USERNAME=catalog-e2e
+          for name in POSTGRES_PASSWORD JWT_SIGNING_KEY SEED_USER_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do
+            value=$(openssl rand -hex 32)
+            if [[ ${GITHUB_ACTIONS:-} == true ]]; then
+              printf '::add-mask::%s\n' "$value"
+            fi
+            export "$name=$value"
+          done
+          export CATALOG_E2E_PASSWORD="$SEED_USER_PASSWORD"
+
+          compose=(docker compose --env-file /dev/null -p "asisya-e2e-$CATALOG_E2E_STACK_MARKER"
+            -f docker-compose.yml -f docker-compose.e2e.yml -f "$stack/images.yml")
+          cleanup() {
+            local status=$?
+            if (( status != 0 )); then
+              "${compose[@]}" ps --all > "$RUNNER_TEMP/catalog-stack-status.log" || true
+            fi
+            "${compose[@]}" down --volumes || status=1
+            rm -rf -- "$stack"
+            exit "$status"
+          }
+          trap cleanup EXIT
+          printf '%s' "$CATALOG_E2E_STACK_MARKER" > "$E2E_STACK_MARKER_FILE"
+          chmod 644 "$E2E_STACK_MARKER_FILE"
+          cat > "$stack/images.yml" <<'YAML'
+          services:
+            api:
+              image: asisya-api:latest
+            worker:
+              image: asisya-worker:latest
+            web:
+              image: asisya-web:latest
+          YAML
+
+          "${compose[@]}" up --no-build --wait --wait-timeout 180
+          curl --fail --silent --show-error --max-time 10 "$CYPRESS_BASE_URL/" >/dev/null
+          curl --fail --silent --show-error --max-time 10 "$CYPRESS_BASE_URL/api/health/ready"
+          npm --prefix apps/catalog-web run e2e:run -- --headless --browser chrome
 
       - name: Upload Cypress reports and failure screenshots
         if: ${{ !cancelled() }}
@@ -220,16 +251,16 @@ jobs:
         with:
           name: cypress-results
           path: |
-            ${{ runner.temp }}/catalog-stack/cypress/*.xml
+            apps/catalog-web/cypress/results/*.xml
             apps/catalog-web/cypress/screenshots/**/*.png
           if-no-files-found: ignore
           retention-days: 7
 
-      - name: Upload sanitized stack logs and service status
+      - name: Upload Compose service status on failure
         if: ${{ !cancelled() && failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
           name: compose-failure-diagnostics
-          path: ${{ runner.temp }}/catalog-stack/*/*.log
+          path: ${{ runner.temp }}/catalog-stack-status.log
           if-no-files-found: ignore
           retention-days: 7

@@ -114,23 +114,33 @@ dotnet test --project tests/unit/Asisya.UnitTests
 dotnet test --project tests/integration/Asisya.IntegrationTests
 ```
 
-Cypress runs against a disposable Compose stack, not your development data. Use a free loopback port (the example uses `18088`); the E2E subnet defaults to `172.30.89.0/24`.
+Cypress runs against a disposable Compose stack, not your development data. Run from the repository root with port `18088` and subnet `172.30.89.0/24` free.
 
 ```bash
 (
-  set -e
-  cd apps/catalog-web
-  CYPRESS_INSTALL_BINARY=0 npm ci
-  npx cypress install
-  CYPRESS_BASE_URL=http://127.0.0.1:18088 npm run e2e:run
+  set -euo pipefail
+  (cd apps/catalog-web && CYPRESS_INSTALL_BINARY=0 npm ci && npx cypress install)
+  export FRONTEND_PORT=18088 CYPRESS_BASE_URL=http://127.0.0.1:18088
+  export SEED_USER_USERNAME=catalog-e2e CATALOG_E2E_USERNAME=catalog-e2e
+  for name in POSTGRES_PASSWORD JWT_SIGNING_KEY SEED_USER_PASSWORD RABBITMQ_PASSWORD REDIS_PASSWORD; do
+    value=$(openssl rand -hex 32)
+    export "$name=$value"
+  done
+  export CATALOG_E2E_PASSWORD="$SEED_USER_PASSWORD"
+  export CATALOG_E2E_STACK_MARKER="$(openssl rand -hex 16)" E2E_STACK_MARKER_FILE="$(mktemp)"
+  compose=(docker compose --env-file /dev/null -p "asisya-e2e-$CATALOG_E2E_STACK_MARKER"
+    -f docker-compose.yml -f docker-compose.e2e.yml)
+  trap '"${compose[@]}" down --volumes; rm -f -- "$E2E_STACK_MARKER_FILE"' EXIT
+  printf '%s' "$CATALOG_E2E_STACK_MARKER" > "$E2E_STACK_MARKER_FILE"
+  chmod 644 "$E2E_STACK_MARKER_FILE"
+  "${compose[@]}" up --build --wait
+  npm --prefix apps/catalog-web run e2e:run
 )
 ```
 
-To run the HTTP smoke checks without Cypress, use `CYPRESS_BASE_URL=http://127.0.0.1:18088 bash scripts/catalog-e2e.sh smoke` from the root. It requires `curl` and `jq`.
-
 ## 11. CI/CD
 
-The [GitHub Actions workflow](.github/workflows/ci.yml) is configured for pushes to `main`, pull requests, and manual runs. It checks formatting and migration drift, runs the backend tests and frontend type and lint checks, and builds the frontend and container images. It runs HTTP smoke checks and Cypress on separate disposable stacks and uploads test reports. It does not publish images or deploy to production.
+The [GitHub Actions workflow](.github/workflows/ci.yml) is configured for pushes to `main`, pull requests, and manual runs. It checks formatting and migration drift, runs the backend tests and frontend type and lint checks, and builds the frontend and container images. It checks web and API readiness through Nginx, runs Cypress against the same disposable stack, and uploads test reports. It does not publish images or deploy to production.
 
 ## 12. Horizontal scalability strategy
 
